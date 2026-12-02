@@ -896,7 +896,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   function boot() { load(); render(); whatsNew(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); }
   if (WEB && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
   if (DEMO) { $('demoPill').className = 'pill'; $('demoPill').title = 'Example numbers. Nothing you type here is saved.'; $('demoPill').append(h('i'), 'Demo', h('span', { class: 'long', text: ' · not saved' }));
-    $('demoBar').hidden = false; $('demoBar').append(h('span', { text: 'Example numbers. Like it?' }), h('a', { href: 'https://www.etsy.com/shop/PlainspokenTools', target: '_blank', rel: 'noopener', text: 'Get your own copy on Etsy →' })); }
+    $('demoBar').hidden = false; $('demoBar').append(h('span', { text: 'Example numbers. Like it?' }), h('a', { href: 'https://www.etsy.com/listing/4630626734', target: '_blank', rel: 'noopener', text: 'Get your own copy on Etsy →' })); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });   // a new day may have started
   if (!(WEB && webGate())) boot();
 })();
