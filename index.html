@@ -25,6 +25,7 @@ header{position:sticky;top:0;z-index:6;background:color-mix(in srgb,var(--bg) 86
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--chip);color:var(--mute);white-space:nowrap}
 .pill i{width:7px;height:7px;border-radius:50%;background:currentColor;display:block}
 @media (max-width:420px){.pill .long{display:none}}
+#demoBar{max-width:640px;margin:0 auto 4px;padding:9px 20px;font-size:13.5px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}#demoBar a{color:var(--acc);font-weight:700;text-decoration:none}#demoBar a:hover{text-decoration:underline}
 .pill.ok{background:var(--acc-soft);color:var(--acc)}.pill.tight{background:var(--warn-soft);color:var(--warn)}.pill.over{background:var(--bad-soft);color:var(--bad)}
 .iconbtn{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center;background:transparent;color:var(--mute);border:0}
 .iconbtn:hover{background:var(--chip);color:var(--ink)}
@@ -142,6 +143,7 @@ dialog h2{font-size:20px;margin-bottom:18px}
 <body>
 <header><div class="hd"><span class="brand"><span class="mark" id="mark"></span><span id="brandName" class="bname">Today's Number</span></span><span id="demoPill"></span><span class="hbtns"><button class="iconbtn" id="help" aria-label="Help"></button><button class="iconbtn" id="gear" aria-label="Settings"></button></span></div></header>
 <nav aria-label="Sections"><div id="nav"></div></nav>
+<div id="demoBar" hidden></div>
 <main id="app"></main>
 <div id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
 <dialog id="dlg"></dialog>
@@ -814,8 +816,9 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   }
   $('gear').onclick = openSettings;
   // ---------- help and "what's new" ----------
-  var VERSION = '1.2.1', SEEN = 'todays-number-seen';
-  var NEWS = ['“Remove” is now red, so it is easy to find. Settings got a little more room.',
+  var VERSION = '1.2.2', SEEN = 'todays-number-seen';
+  var NEWS = ['Clearer steps for moving your spending from Excel into the app (see the guide).',
+    '“Remove” is now red, so it is easy to find. Settings got a little more room.',
     'Every entry can be removed now, also bill, debt and savings payments: Month tab → Remove. The money and the due date go back to how they were.',
     'Found a bug or have an idea? Settings and Help show how to message us. Popular ideas become free updates.',
     'A help page: tap the question mark at the top whenever something is unclear.'];
@@ -852,7 +855,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     if (seen === VERSION) return;
     try { localStorage.setItem(SEEN, VERSION); } catch (e) {}
     if (!state.setup) return;   // new users start with the current version, nothing to announce
-    showDlg('What\'s new in this version', 'news', [h('p', { class: 'mute', text: 'The app updated itself. Your entries are all still here.' }),
+    showDlg('What\'s new in this version', 'news', [h('p', { class: 'mute', text: WEB ? 'The app updated itself. Your entries are all still here.' : 'You are on the new version. Your entries are all still here.' }),
       h.apply(null, ['ul', {}].concat(NEWS.map(function (t) { return h('li', { text: t }); })))]);
   }
   var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
@@ -891,7 +894,8 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   }
   function boot() { load(); render(); whatsNew(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); }
   if (WEB && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
-  if (DEMO) { $('demoPill').className = 'pill'; $('demoPill').title = 'Example numbers. Nothing you type here is saved.'; $('demoPill').append(h('i'), 'Demo', h('span', { class: 'long', text: ' · not saved' })); }
+  if (DEMO) { $('demoPill').className = 'pill'; $('demoPill').title = 'Example numbers. Nothing you type here is saved.'; $('demoPill').append(h('i'), 'Demo', h('span', { class: 'long', text: ' · not saved' }));
+    $('demoBar').hidden = false; $('demoBar').append(h('span', { text: 'Example numbers. Like it?' }), h('a', { href: 'https://www.etsy.com/shop/PlainspokenTools', target: '_blank', rel: 'noopener', text: 'Get your own copy on Etsy →' })); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });   // a new day may have started
   if (!(WEB && webGate())) boot();
 })();
