@@ -125,8 +125,9 @@ nav button[aria-current=page]{color:var(--acc)}
 dialog{border:0;border-radius:24px;background:var(--surface);color:var(--ink);padding:24px;width:min(92vw,460px);max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 dialog::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 dialog h2{font-size:20px;margin-bottom:18px}
+.warnbox{background:var(--chip);border-radius:12px;padding:12px 14px;font-size:15px}
 .hbtns{display:flex;gap:2px}
-.help details{border-top:1px solid var(--line);padding:12px 0}.help summary{font-weight:700;cursor:pointer}.help details p,.help details li{font-size:15px;margin-top:8px;color:var(--mute)}.help ol,.help ul{padding-left:20px}.help .warnbox{background:var(--chip);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:15px}
+.help details{border-top:1px solid var(--line);padding:12px 0}.help summary{font-weight:700;cursor:pointer}.help details p,.help details li{font-size:15px;margin-top:8px;color:var(--mute)}.help ol,.help ul{padding-left:20px}.warnbox.idea{margin-bottom:16px}.help .warnbox{background:var(--chip);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:15px}
 .news li{margin:8px 0 0 18px}
 @media (max-width:560px){dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));max-height:92vh}}
 .err{color:var(--bad);font-size:14px;min-height:20px;margin-bottom:6px}
@@ -239,9 +240,28 @@ function addSpend(state, amount, cat, note, today) {
   state.balance = r2(state.balance - amount);
   return addTx(state, { type: 'spend', date: today, amount: r2(amount), cat: cat || 'Other', note: note || '' });
 }
+// Every entry can be removed. Removing puts everything back the way it was before the entry:
+// the account balance, and for payments also the bill date, the debt balance and date, the goal or the payday.
+function byName(list, n) { for (var i = 0; i < list.length; i++) if (list[i].name === n) return list[i]; return null; }
 function removeTx(state, id) {
-  var t = byId(state.tx, id); if (!t || (t.type !== 'spend' && t.type !== 'income')) return false;
-  state.balance = r2(state.balance + (t.type === 'spend' ? t.amount : -t.amount));
+  var t = byId(state.tx, id); if (!t) return false;
+  state.balance = r2(state.balance + (t.type === 'income' ? -t.amount : t.amount));
+  if (t.type === 'bill') {
+    var b = t.ref != null ? byId(state.bills, t.ref) : null;
+    if (b && t.prev) b.due = t.prev;
+    else if (!b && t.gone && !byId(state.bills, t.gone.id)) state.bills.push(t.gone);
+  } else if (t.type === 'debt') {
+    var x = (t.ref != null && byId(state.debts, t.ref)) || byName(state.debts, t.note);
+    if (x) {
+      x.balance = r2(x.balance + t.amount);
+      if (t.prev) x.due = t.prev;                                   // a minimum payment moved the date on; move it back
+      else if (t.ref == null && x.due > t.date) {                   // entry from an older version: step back one month, never before the payment
+        var back = addMonths(x.due, -1, x.anchor); x.due = back < t.date ? t.date : back; }
+    }
+  } else if (t.type === 'save') {
+    var g = (t.ref != null && byId(state.goals, t.ref)) || byName(state.goals, t.note);
+    if (g) { g.saved = r2(Math.max(0, g.saved - t.amount)); if (t.prev != null) g.lastPeriod = t.prev; }
+  } else if (t.type === 'income' && t.prev) state.payday = t.prev;
   state.tx.splice(state.tx.indexOf(t), 1); return true;
 }
 function advanceBill(state, b) {
@@ -250,27 +270,29 @@ function advanceBill(state, b) {
 }
 function payBill(state, id, today, amount) {
   var b = byId(state.bills, id); if (!b) return null;
-  var a = amount == null ? b.amount : amount;
+  var a = amount == null ? b.amount : amount, copy = JSON.parse(JSON.stringify(b));
   state.balance = r2(state.balance - a);
-  var t = addTx(state, { type: 'bill', date: today, amount: r2(a), cat: 'Bills', note: b.name });
-  advanceBill(state, b); return t;
+  var t = addTx(state, { type: 'bill', date: today, amount: r2(a), cat: 'Bills', note: b.name, ref: b.id, prev: b.due });
+  advanceBill(state, b); if (state.bills.indexOf(b) < 0) t.gone = copy; return t;
 }
 function skipBill(state, id) { var b = byId(state.bills, id); if (b) advanceBill(state, b); }
 function payDebt(state, id, amount, today, isExtra) {
   var x = byId(state.debts, id); if (!x) return null;
   var a = r2(Math.min(amount, x.balance)); if (!(a > 0)) return null;
+  var prev = x.due;
   x.balance = r2(x.balance - a); state.balance = r2(state.balance - a);
   if (!isExtra) x.due = addMonths(x.due, 1, x.anchor);
-  return addTx(state, { type: 'debt', date: today, amount: a, cat: 'Debt', note: x.name });
+  return addTx(state, { type: 'debt', date: today, amount: a, cat: 'Debt', note: x.name, ref: x.id, prev: isExtra ? '' : prev });
 }
 function contribute(state, id, amount, today) {
   var g = byId(state.goals, id); if (!g || !(amount > 0)) return null;
+  var prev = g.lastPeriod;
   g.saved = r2(g.saved + amount); state.balance = r2(state.balance - amount); g.lastPeriod = state.payday;
-  return addTx(state, { type: 'save', date: today, amount: r2(amount), cat: 'Savings', note: g.name });
+  return addTx(state, { type: 'save', date: today, amount: r2(amount), cat: 'Savings', note: g.name, ref: g.id, prev: prev || '' });
 }
 function gotPaid(state, amount, today) {
   state.balance = r2(state.balance + amount);
-  addTx(state, { type: 'income', date: today, amount: r2(amount), cat: 'Income', note: 'Payday' });
+  addTx(state, { type: 'income', date: today, amount: r2(amount), cat: 'Income', note: 'Payday', prev: state.payday });
   for (var i = 0; i < 120 && dn(state.payday) <= dn(today); i++) state.payday = nextPayday(state);
 }
 function setBalance(state, v, today) { state.balance = r2(v); state.adjustSeq = state.seq; if (today) state.checked = today; }
@@ -392,7 +414,10 @@ function importState(text) {
   s.bills = o.bills.filter(function (b) { return b && isIso(b.due); }).map(function (b) { return { id: nid(b.id), name: str(b.name) || 'Bill', amount: pos(b.amount), due: b.due, repeat: REPEATS[b.repeat] ? b.repeat : 'none', anchor: Math.min(31, Math.max(1, Math.floor(+b.anchor) || dayOf(b.due))) }; });
   s.debts = (Array.isArray(o.debts) ? o.debts : []).filter(function (x) { return x && isIso(x.due); }).map(function (x) { return { id: nid(x.id), name: str(x.name) || 'Debt', balance: pos(x.balance), apr: Math.min(200, Math.max(0, parseFloat(x.apr) || 0)), min: pos(x.min), due: x.due, anchor: Math.min(31, Math.max(1, Math.floor(+x.anchor) || dayOf(x.due))) }; });
   s.goals = (Array.isArray(o.goals) ? o.goals : []).filter(Boolean).map(function (g) { return { id: nid(g.id), name: str(g.name) || 'Goal', target: pos(g.target), saved: pos(g.saved), perPayday: pos(g.perPayday), lastPeriod: str(g.lastPeriod, 10) }; });
-  s.tx = o.tx.filter(function (t) { return t && isIso(t.date) && ['spend', 'bill', 'debt', 'save', 'income'].indexOf(t.type) >= 0; }).map(function (t) { var n = { id: nid(t.id), type: t.type, date: t.date, amount: pos(t.amount), cat: str(t.cat, 30), note: str(t.note) }; if (t.x) n.x = 1; return n; });
+  s.tx = o.tx.filter(function (t) { return t && isIso(t.date) && ['spend', 'bill', 'debt', 'save', 'income'].indexOf(t.type) >= 0; }).map(function (t) { var n = { id: nid(t.id), type: t.type, date: t.date, amount: pos(t.amount), cat: str(t.cat, 30), note: str(t.note) }; if (t.x) n.x = 1;
+    if (t.ref != null && isFinite(+t.ref)) n.ref = +t.ref; if (isIso(t.prev)) n.prev = t.prev;
+    if (t.gone && typeof t.gone === 'object' && isIso(t.gone.due)) n.gone = { id: nid(t.gone.id), name: str(t.gone.name) || 'Bill', amount: pos(t.gone.amount), due: t.gone.due, repeat: 'none', anchor: dayOf(t.gone.due) };
+    return n; });
   s.checked = isIso(o.checked) ? o.checked : ''; s.seq = Math.max(seq, Math.floor(+o.seq) || 0); s.adjustSeq = Math.min(s.seq, Math.max(0, Math.floor(+o.adjustSeq) || 0));
   s.planExtra = pos(o.planExtra); s.planMethod = o.planMethod === 'avalanche' ? 'avalanche' : 'snowball';
   return s;
@@ -666,6 +691,18 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     });
     return [c, h('button', { class: 'wide', text: '+ Add a goal', onclick: function () { goalForm(null); } })];
   }
+  function askRemove(t) {
+    var what = { spend: 'The amount goes back into your account.', income: 'The amount comes off your account again and your payday goes back to ' + (t.prev ? fdate(t.prev) : 'what it was') + '.',
+      bill: 'The amount goes back into your account and the bill is due again on ' + (t.prev ? fdate(t.prev) : 'its old date') + '.',
+      debt: 'The amount goes back into your account and onto what you owe' + (t.prev ? ', and the payment is due again on ' + fdate(t.prev) : '') + '.',
+      save: 'The amount goes back into your account and comes off the goal.' }[t.type];
+    var d = $('dlg'); d.textContent = '';
+    d.append(h('form', { method: 'dialog' }, h('h2', { text: 'Remove this entry?' }),
+      h('p', { style: 'font-weight:700', text: (t.note || t.cat) + ' · ' + money(t.amount) + ' · ' + fdate(t.date) }), h('p', { class: 'mute', style: 'margin-top:8px', text: what }),
+      h('div', { class: 'row', style: 'margin-top:18px' }, h('button', { type: 'button', class: 'danger grow', text: 'Remove', onclick: function () { d.close(); act('Entry removed', function () { removeTx(state, t.id); }); } }),
+        h('button', { type: 'submit', class: 'ghost', text: 'Cancel' }))));
+    d.showModal();
+  }
   function screenMonth() {
     var s = monthSummary(state, month), shift = function (n) { month = addMonths(month + '-01', n, 1).slice(0, 7); render(); };
     var top = h('div', { class: 'card' }, h('div', { class: 'monthbar' }, h('button', { class: 'iconbtn', 'aria-label': 'Previous month', onclick: function () { shift(-1); } }, icon('prev')), h('h2', { text: fmonth(month) }), h('button', { class: 'iconbtn', 'aria-label': 'Next month', onclick: function () { shift(1); } }, icon('next'))),
@@ -678,7 +715,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     var log = h('div', { class: 'card' }, h('h2', { text: 'Everything in ' + fmonth(month) })), names = { spend: '', bill: 'Bill', debt: 'Debt payment', save: 'Savings', income: 'Money in' };
     if (!s.list.length) log.append(h('p', { class: 'mute', text: 'Nothing yet.' }));
     s.list.slice(0, 200).forEach(function (t) { log.append(h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'n', text: t.note || t.cat }), h('div', { class: 'mute small', text: fdate(t.date) + ' · ' + (names[t.type] || t.cat) })), h('div', { class: 'amt', text: (t.type === 'income' ? '+' : '') + money(t.amount) }),
-      t.type === 'spend' || t.type === 'income' ? h('button', { class: 'ghost sm', 'aria-label': 'Remove entry', text: 'Remove', onclick: function () { act('Removed', function () { removeTx(state, t.id); }); } }) : null)); });
+      h('button', { class: 'ghost sm', 'aria-label': 'Remove ' + (t.note || t.cat), text: 'Remove', onclick: function () { askRemove(t); } }))); });
     return [top, cats, log];
   }
   function openLook() {
@@ -712,7 +749,8 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
         });
       });
     if (!state.setup) return;
-    var d = $('dlg'), box = h('div', {}, h('h3', { text: 'Name, color and categories' }), h('button', { type: 'button', class: 'sec sm', text: 'Make it yours', onclick: function () { d.close(); openLook(); } }), h('h3', { text: 'Your data', style: 'margin-top:18px' }),
+    var d = $('dlg'), box = h('div', {}, h('div', { class: 'warnbox idea' }, h('b', { text: 'Found a bug or have an idea?' }), ' Message us on Etsy: Purchases → this order → Message the seller. We read every message. Ideas many people share go into the next update, free for everyone who bought.'),
+      h('h3', { text: 'Name, color and categories' }), h('button', { type: 'button', class: 'sec sm', text: 'Make it yours', onclick: function () { d.close(); openLook(); } }), h('h3', { text: 'Your data', style: 'margin-top:18px' }),
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('button', { type: 'button', class: 'sec sm', text: 'Download a backup', onclick: backup }), h('button', { type: 'button', class: 'sec sm', text: 'Open a backup', onclick: function () { $('imp').click(); } }),
         h('button', { type: 'button', class: 'danger sm', text: 'Erase everything', onclick: function () { if (confirm('Erase all entries in this planner on this device? A backup file is the only way to get them back.')) { d.close(); act('Everything erased', function () { state = defaultState(); }); } } })),
       h('p', { class: 'hint', style: 'margin-top:10px', text: 'Your entries are stored in this browser on this device. To use the planner on a second device, download a backup here and open it there.' }),
@@ -776,10 +814,10 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   }
   $('gear').onclick = openSettings;
   // ---------- help and "what's new" ----------
-  var VERSION = '1.1', SEEN = 'todays-number-seen';
-  var NEWS = ['A help page. Tap the question mark at the top whenever something is unclear.',
-    'When your number is below zero, the Today screen now shows what the money is set aside for.',
-    'Settings only show the “twice a month” field when you are paid twice a month.'];
+  var VERSION = '1.2', SEEN = 'todays-number-seen';
+  var NEWS = ['Every entry can be removed now, also bill, debt and savings payments: Month tab → Remove. The money and the due date go back to how they were.',
+    'Found a bug or have an idea? Settings and Help show how to message us. Popular ideas become free updates.',
+    'A help page: tap the question mark at the top whenever something is unclear.'];
   function showDlg(title, cls, nodes) {
     var d = $('dlg'); d.textContent = '';
     d.append(h.apply(null, ['form', { method: 'dialog', class: cls }, h('h2', { text: title })].concat(nodes, [h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { type: 'submit', class: 'grow', text: 'Got it' }))])));
@@ -789,6 +827,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     var sec = function (t, body) { return h.apply(null, ['details', {}, h('summary', { text: t })].concat(body)); };
     var p = function (t) { return h('p', { text: t }); };
     showDlg('Help', 'help', [
+      h('div', { class: 'warnbox' }, h('b', { text: 'Found a bug or have an idea?' }), ' Message us on Etsy (Purchases → this order → Message the seller). We read every message and ship popular ideas as free updates.'),
       h('div', { class: 'warnbox' }, h('b', { text: 'Keep a backup.' }), ' Your entries live only on this device. If you delete the app from your Home Screen, they are gone. Settings → Download a backup, every week or two.'),
       sec('How is my number worked out?', [p('The planner takes what your account shows, then sets aside everything due before your next payday: bills, debt payments, your savings plans and your buffer. What is left is shared out over the days until payday. That share is your number for today.'),
         p('Every purchase you log comes off today\'s number. Spend less today and tomorrow\'s number grows a little.')]),
@@ -798,9 +837,11 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
         h('li', { text: 'Month: where your money went this month.' }))]),
       sec('What happens on payday?', [p('On payday the app asks if you got paid. Tap “Yes, I got paid” and check the amount. Your balance and the month view update, and a new period starts.')]),
       sec('My balance looks wrong', [p('Open “Why this number?” on the Today screen and tap “My balance is different”. Type what your banking app shows. The planner recalculates from there.')]),
+      sec('I made a mistake. Can I undo it?', [p('Yes, everything can be removed. Right after a change, tap “Undo” in the note at the bottom. Later, open the Month tab and tap “Remove” next to the entry: the money goes back, and a paid bill or debt payment is due again as before.'),
+        p('Bills, debts and goals themselves: tap them on their tab and choose Delete.')]),
       sec('Updates', [p(WEB ? 'Updates are free and install themselves the next time you open the app with internet. Your entries stay. After a change you see a short note on the first start.'
         : 'Updates are free. Download the newest file from your Etsy purchases and open your backup in it (Settings → Open a backup).')]),
-      sec('Ideas or problems?', [p('Send us a message on Etsy: Purchases → this order → Message the seller. We collect every idea, and when many people ask for the same thing, it goes into the next free update.')]),
+      sec('Found a bug or have an idea? Tell us', [p('Send us a message on Etsy: Purchases → this order → Message the seller. We collect every idea, and when many people ask for the same thing, it goes into the next free update.')]),
       h('p', { class: 'mute small', style: 'margin-top:12px', text: 'Today\'s Number ' + VERSION + ' · Plainspoken Tools' })]);
   }
   $('help').onclick = openHelp;
