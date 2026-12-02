@@ -127,7 +127,7 @@ dialog::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(2px);backd
 dialog h2{font-size:20px;margin-bottom:18px}
 .warnbox{background:var(--chip);border-radius:12px;padding:12px 14px;font-size:15px}
 .hbtns{display:flex;gap:2px}
-.help details{border-top:1px solid var(--line);padding:12px 0}.help summary{font-weight:700;cursor:pointer}.help details p,.help details li{font-size:15px;margin-top:8px;color:var(--mute)}.help ol,.help ul{padding-left:20px}.warnbox.idea{margin-bottom:16px}.help .warnbox{background:var(--chip);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:15px}
+.help details{border-top:1px solid var(--line);padding:12px 0}.help summary{font-weight:700;cursor:pointer}.help details p,.help details li{font-size:15px;margin-top:8px;color:var(--mute)}.help ol,.help ul{padding-left:20px}.warnbox.idea{margin:22px 0 16px}.help .warnbox{background:var(--chip);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:15px}
 .news li{margin:8px 0 0 18px}
 @media (max-width:560px){dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));max-height:92vh}}
 .err{color:var(--bad);font-size:14px;min-height:20px;margin-bottom:6px}
@@ -604,7 +604,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     var list = state.tx.filter(function (t) { return t.date === today && t.type === 'spend'; }).reverse(); if (!list.length) return null;
     var c = h('div', { class: 'card' }, h('h2', { text: 'Spent today' }));
     list.forEach(function (t) { c.append(h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'n', text: t.note || t.cat }), t.note ? h('div', { class: 'mute small', text: t.cat }) : null), h('div', { class: 'amt', text: money(t.amount) }),
-      h('button', { class: 'ghost sm', 'aria-label': 'Remove ' + (t.note || t.cat), text: 'Remove', onclick: function () { act('Removed', function () { removeTx(state, t.id); }); } }))); });
+      h('button', { class: 'danger sm', 'aria-label': 'Remove ' + (t.note || t.cat), text: 'Remove', onclick: function () { act('Removed', function () { removeTx(state, t.id); }); } }))); });
     return c;
   }
   function paydayBanner() {
@@ -715,7 +715,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     var log = h('div', { class: 'card' }, h('h2', { text: 'Everything in ' + fmonth(month) })), names = { spend: '', bill: 'Bill', debt: 'Debt payment', save: 'Savings', income: 'Money in' };
     if (!s.list.length) log.append(h('p', { class: 'mute', text: 'Nothing yet.' }));
     s.list.slice(0, 200).forEach(function (t) { log.append(h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'n', text: t.note || t.cat }), h('div', { class: 'mute small', text: fdate(t.date) + ' · ' + (names[t.type] || t.cat) })), h('div', { class: 'amt', text: (t.type === 'income' ? '+' : '') + money(t.amount) }),
-      h('button', { class: 'ghost sm', 'aria-label': 'Remove ' + (t.note || t.cat), text: 'Remove', onclick: function () { askRemove(t); } }))); });
+      h('button', { class: 'danger sm', 'aria-label': 'Remove ' + (t.note || t.cat), text: 'Remove', onclick: function () { askRemove(t); } }))); });
     return [top, cats, log];
   }
   function openLook() {
@@ -814,8 +814,9 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   }
   $('gear').onclick = openSettings;
   // ---------- help and "what's new" ----------
-  var VERSION = '1.2', SEEN = 'todays-number-seen';
-  var NEWS = ['Every entry can be removed now, also bill, debt and savings payments: Month tab → Remove. The money and the due date go back to how they were.',
+  var VERSION = '1.2.1', SEEN = 'todays-number-seen';
+  var NEWS = ['“Remove” is now red, so it is easy to find. Settings got a little more room.',
+    'Every entry can be removed now, also bill, debt and savings payments: Month tab → Remove. The money and the due date go back to how they were.',
     'Found a bug or have an idea? Settings and Help show how to message us. Popular ideas become free updates.',
     'A help page: tap the question mark at the top whenever something is unclear.'];
   function showDlg(title, cls, nodes) {
