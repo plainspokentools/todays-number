@@ -61,6 +61,9 @@ h2+.item,.item:first-child{border-top:0;padding-top:2px}
 input,select,textarea,button{font:inherit;color:inherit}
 input,select,textarea{width:100%;border:1px solid transparent;background:var(--field);border-radius:12px;padding:11px 14px;min-height:48px;outline:none;transition:border-color .15s,box-shadow .15s}
 input::placeholder{color:var(--faint)}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;box-sizing:border-box;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.why{margin:10px 0 0;padding:0;list-style:none;font-size:14px}.why li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 input:focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
 label,.lbl{display:block;font-size:14px;font-weight:500;color:var(--mute);margin:0 0 6px}
 .f{margin-bottom:14px}
@@ -122,6 +125,9 @@ nav button[aria-current=page]{color:var(--acc)}
 dialog{border:0;border-radius:24px;background:var(--surface);color:var(--ink);padding:24px;width:min(92vw,460px);max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 dialog::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 dialog h2{font-size:20px;margin-bottom:18px}
+.hbtns{display:flex;gap:2px}
+.help details{border-top:1px solid var(--line);padding:12px 0}.help summary{font-weight:700;cursor:pointer}.help details p,.help details li{font-size:15px;margin-top:8px;color:var(--mute)}.help ol,.help ul{padding-left:20px}.help .warnbox{background:var(--chip);border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:15px}
+.news li{margin:8px 0 0 18px}
 @media (max-width:560px){dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:24px 24px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom));max-height:92vh}}
 .err{color:var(--bad);font-size:14px;min-height:20px;margin-bottom:6px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--surface);border-radius:14px;padding:6px 6px 6px 16px;display:none;align-items:center;gap:10px;z-index:9;max-width:92vw;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
@@ -133,7 +139,7 @@ dialog h2{font-size:20px;margin-bottom:18px}
 </style>
 </head>
 <body>
-<header><div class="hd"><span class="brand"><span class="mark" id="mark"></span><span id="brandName" class="bname">Today's Number</span></span><span id="demoPill"></span><button class="iconbtn" id="gear" aria-label="Settings"></button></div></header>
+<header><div class="hd"><span class="brand"><span class="mark" id="mark"></span><span id="brandName" class="bname">Today's Number</span></span><span id="demoPill"></span><span class="hbtns"><button class="iconbtn" id="help" aria-label="Help"></button><button class="iconbtn" id="gear" aria-label="Settings"></button></span></div></header>
 <nav aria-label="Sections"><div id="nav"></div></nav>
 <main id="app"></main>
 <div id="toast" role="status"><span id="toastMsg"></span><button id="toastUndo">Undo</button></div>
@@ -454,6 +460,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     debts: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>',
     goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
     month: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    help: '<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.5-2.7 3.8"/><path d="M12 17.2h.01"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     mark: '<path d="M12 3v18M17 7.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2 2.7 5 3.5 5 1.6 5 3.5-2.2 3-5 3-5-1.1-5-3"/>',
     prev: '<path d="M15 18l-6-6 6-6"/>', next: '<path d="M9 18l6-6-6-6"/>'
@@ -473,7 +480,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
     s.innerHTML = ICONS[name]; return s;
   }
-  $('gear').append(icon('gear')); $('mark').append(icon('mark', 17));
+  $('gear').append(icon('gear')); $('help').append(icon('help')); $('mark').append(icon('mark', 17));
   $('toastUndo').onclick = function () { if (!undoSnap) return; state = importState(undoSnap); undoSnap = null; save(); render(); $('toast').style.display = 'none'; };
 
   // ---------- form dialog ----------
@@ -488,8 +495,10 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
       else if (x.type === 'area') { inp = h('textarea', { id: id, rows: 3, autocomplete: 'off' }); inp.value = x.value || ''; }
       else if (x.type === 'select') { inp = h('select', { id: id }); Object.keys(x.options).forEach(function (k) { inp.append(h('option', { value: k, text: x.options[k] })); }); inp.value = x.value; }
       else inp = h('input', { id: id, type: x.type === 'date' ? 'date' : 'text', inputmode: x.type === 'money' || x.type === 'number' ? 'decimal' : null, value: x.value == null || x.value === 0 ? '' : x.value, placeholder: x.placeholder || (x.type === 'money' ? '0.00' : ''), autocomplete: 'off', maxlength: x.type === 'text' ? 60 : null });
-      inputs[x.key] = inp; f.append(h('div', { class: 'f' }, h(x.type === 'swatch' ? 'div' : 'label', { for: x.type === 'swatch' ? null : id, class: x.type === 'swatch' ? 'lbl' : null, text: x.label }), inp, x.hint ? h('div', { class: 'hint', text: x.hint }) : null));
+      inputs[x.key] = inp; f.append(h('div', { class: 'f', 'data-key': x.key }, h(x.type === 'swatch' ? 'div' : 'label', { for: x.type === 'swatch' ? null : id, class: x.type === 'swatch' ? 'lbl' : null, text: x.label }), inp, x.hint ? h('div', { class: 'hint', text: x.hint }) : null));
     });
+    fields.forEach(function (x) { if (!x.showIf) return; var box = f.querySelector('[data-key="' + x.key + '"]'), src = inputs[x.showIf[0]];
+      var upd = function () { box.style.display = src.value === x.showIf[1] ? '' : 'none'; }; src.addEventListener('change', upd); upd(); });
     var close = function () { d.close(); };
     f.append(err, h('div', { class: 'row' },
       h('button', { type: 'submit', class: 'grow', text: 'Save' }), h('button', { type: 'button', class: 'ghost', text: 'Cancel', onclick: close }),
@@ -517,11 +526,14 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   }
   function hero(r) {
     var msg = !state.payday ? 'Add your next payday in Settings to get a number.'
-      : r.status === 'over' ? (r.pool < 0 ? 'Bills and plans need more than the account holds right now. Spending nothing today still leaves you ' + money(-r.pool) + ' short.' : 'You are ' + money(-r.safe) + ' over today. Tomorrow\'s number gets a little smaller to make up for it.')
+      : r.status === 'over' ? (r.pool < 0 ? 'Your account holds ' + money(state.balance) + ', but the money set aside below needs more. You are ' + money(-r.pool) + ' short until payday, even if you spend nothing.' : 'You are ' + money(-r.safe) + ' over today. Tomorrow\'s number gets a little smaller to make up for it.')
       : r.status === 'tight' ? 'Bills are still covered. Go easy for the rest of the day.' : 'Your bills, debts and savings are already set aside.';
     var label = { ok: 'On track', tight: 'Almost used up', over: 'Over for today' }[r.status] || 'On track';
     return h('div', { class: 'card hero ' + r.status }, h('div', { class: 'lab', text: 'You can spend today' }), h('div', { class: 'num', text: money(r.safe) }),
-      h('span', { class: 'pill ' + r.status }, h('i'), label), h('div', { class: 'msg', text: msg }));
+      h('span', { class: 'pill ' + r.status }, h('i'), label), h('div', { class: 'msg', text: msg }),
+      r.pool < 0 ? h.apply(null, ['ul', { class: 'why' }].concat([['Bills before payday', r.bills], ['Debt payments before payday', r.debts], ['Savings you planned', r.goals], ['Buffer you never touch', state.buffer]]
+        .filter(function (x) { return x[1] > 0; }).map(function (x) { return h('li', {}, h('span', { text: x[0] }), h('strong', { text: money(x[1]) })); }))
+        .concat([h('li', { class: 'mute small' }, h('span', { text: 'Lower the buffer or a savings amount if this is too much. Settings and the Goals tab.' }))])) : null);
   }
   function statsCard(r) {
     var cell = function (k, v) { return h('div', {}, h('div', { class: 'k', text: k }), h('div', { class: 'v', text: v })); };
@@ -602,7 +614,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   }
   function debtForm(x) {
     form(x ? 'Edit debt' : 'Add a debt', [{ key: 'name', label: 'Name', type: 'text', value: x ? x.name : '', required: true, placeholder: 'Credit card, car loan …' }, { key: 'balance', label: 'What you still owe', type: 'money', value: x ? x.balance : '', required: !x },
-      { key: 'apr', label: 'Interest rate per year (%)', type: 'number', value: x ? x.apr : '', hint: 'Leave empty if there is no interest.' }, { key: 'min', label: 'Minimum monthly payment', type: 'money', value: x ? x.min : '' }, { key: 'due', label: 'Next payment date', type: 'date', value: x ? x.due : todayIso(), required: true }],
+      { key: 'apr', label: 'Interest rate per year (%)', type: 'number', value: x ? x.apr : '', hint: 'Leave empty if there is no interest.' }, { key: 'min', label: 'Minimum monthly payment', type: 'money', value: x ? x.min : '' }, { key: 'due', label: 'Next payment date', type: 'date', value: x ? x.due : '', required: true, hint: 'The day your next installment leaves the account. It is set aside from today until then.' }],
       function (v) { if (v.apr > 200) return 'Please check the interest rate.'; act(x ? 'Debt updated' : 'Debt added', function () { var t = x ? byId(state.debts, x.id) : { id: ++state.seq }; t.name = v.name; t.balance = v.balance; t.apr = v.apr; t.min = v.min; t.due = v.due; t.anchor = dayOf(v.due); if (!x) state.debts.push(t); }); },
       x ? { label: 'Delete', run: function () { act('Debt deleted', function () { state.debts.splice(state.debts.indexOf(byId(state.debts, x.id)), 1); }); } } : null);
   }
@@ -659,6 +671,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     var top = h('div', { class: 'card' }, h('div', { class: 'monthbar' }, h('button', { class: 'iconbtn', 'aria-label': 'Previous month', onclick: function () { shift(-1); } }, icon('prev')), h('h2', { text: fmonth(month) }), h('button', { class: 'iconbtn', 'aria-label': 'Next month', onclick: function () { shift(1); } }, icon('next'))),
       h('table', { class: 'math', style: 'margin-top:12px' }, h('tr', {}, h('td', { text: 'Money in' }), h('td', { text: money(s.income) })), h('tr', {}, h('td', { text: 'Everyday spending' }), h('td', { text: money(s.spend) })), h('tr', {}, h('td', { text: 'Bills paid' }), h('td', { text: money(s.bill) })),
         h('tr', {}, h('td', { text: 'Debt payments' }), h('td', { text: money(s.debt) })), h('tr', {}, h('td', { text: 'Moved to savings' }), h('td', { text: money(s.save) })), h('tr', { class: 'tot' }, h('td', { text: 'Left over this month' }), h('td', { text: money(r2(s.income - s.out - s.save)) }))));
+    if (!s.income) top.append(h('p', { class: 'mute small', style: 'margin-top:10px', text: 'Money in shows up after you tap “Yes, I got paid” on payday. Until then this month only counts what went out.' }));
     var cats = h('div', { class: 'card' }, h('h2', { text: 'Where the money went' })), keys = Object.keys(s.byCat).sort(function (a, b) { return s.byCat[b] - s.byCat[a]; }), max = keys.length ? s.byCat[keys[0]] : 0;
     if (!keys.length) cats.append(h('p', { class: 'mute', text: 'No spending logged in this month.' }));
     keys.forEach(function (k) { cats.append(h('div', { style: 'margin-bottom:10px' }, h('div', { class: 'row' }, h('div', { class: 'grow', text: k }), h('div', { class: 'amt', text: money(s.byCat[k]) })), h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(s.byCat[k] / max * 100) + '%' })))); });
@@ -685,7 +698,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
       { key: 'balance', label: 'What does your account show right now?', type: 'money', value: state.balance, allowNegative: true },
       { key: 'payday', label: 'When is your next payday?', type: 'date', value: state.payday || addDays(todayIso(), 14), required: true },
       { key: 'payFreq', label: 'How often are you paid?', type: 'select', options: FREQS, value: state.payFreq },
-      { key: 'semi', label: 'If twice a month: on which two days?', type: 'text', value: state.semiDays.join(' and '), hint: 'For example "1 and 15". Ignored for the other pay rhythms.' },
+      { key: 'semi', label: 'If twice a month: on which two days?', type: 'text', value: state.semiDays.join(' and '), hint: 'For example "1 and 15".', showIf: ['payFreq', 'semi'] },
       { key: 'payAmount', label: 'Usual pay (after tax)', type: 'money', value: state.payAmount, hint: 'Only used as the suggestion when you confirm a payday.' },
       { key: 'buffer', label: 'Buffer I never want to touch', type: 'money', value: state.buffer, hint: 'Stays in the account and is left out of your daily number.' },
       ],
@@ -703,6 +716,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('button', { type: 'button', class: 'sec sm', text: 'Download a backup', onclick: backup }), h('button', { type: 'button', class: 'sec sm', text: 'Open a backup', onclick: function () { $('imp').click(); } }),
         h('button', { type: 'button', class: 'danger sm', text: 'Erase everything', onclick: function () { if (confirm('Erase all entries in this planner on this device? A backup file is the only way to get them back.')) { d.close(); act('Everything erased', function () { state = defaultState(); }); } } })),
       h('p', { class: 'hint', style: 'margin-top:10px', text: 'Your entries are stored in this browser on this device. To use the planner on a second device, download a backup here and open it there.' }),
+      h('p', { class: 'hint', style: 'margin-top:6px' }, h('b', { text: 'Important:' }), ' If you delete the app from your Home Screen (or clear this browser), your entries are deleted too. Download a backup every week or two and keep it in Files, iCloud Drive or Google Drive.'),
       h('h3', { text: 'Google Sheets and Excel', style: 'margin-top:18px' }),
       h('div', { class: 'row', style: 'flex-wrap:wrap' }, h('button', { type: 'button', class: 'sec sm', text: 'Download new entries (CSV)', onclick: function () { csvOut(true); } }),
         h('button', { type: 'button', class: 'sec sm', text: 'Add entries from a CSV', onclick: function () { $('impcsv').click(); } }),
@@ -761,6 +775,44 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     if (keep && $(keep) && app.contains($(keep))) $(keep).focus();
   }
   $('gear').onclick = openSettings;
+  // ---------- help and "what's new" ----------
+  var VERSION = '1.1', SEEN = 'todays-number-seen';
+  var NEWS = ['A help page. Tap the question mark at the top whenever something is unclear.',
+    'When your number is below zero, the Today screen now shows what the money is set aside for.',
+    'Settings only show the “twice a month” field when you are paid twice a month.'];
+  function showDlg(title, cls, nodes) {
+    var d = $('dlg'); d.textContent = '';
+    d.append(h.apply(null, ['form', { method: 'dialog', class: cls }, h('h2', { text: title })].concat(nodes, [h('div', { class: 'row', style: 'margin-top:16px' }, h('button', { type: 'submit', class: 'grow', text: 'Got it' }))])));
+    d.showModal();
+  }
+  function openHelp() {
+    var sec = function (t, body) { return h.apply(null, ['details', {}, h('summary', { text: t })].concat(body)); };
+    var p = function (t) { return h('p', { text: t }); };
+    showDlg('Help', 'help', [
+      h('div', { class: 'warnbox' }, h('b', { text: 'Keep a backup.' }), ' Your entries live only on this device. If you delete the app from your Home Screen, they are gone. Settings → Download a backup, every week or two.'),
+      sec('How is my number worked out?', [p('The planner takes what your account shows, then sets aside everything due before your next payday: bills, debt payments, your savings plans and your buffer. What is left is shared out over the days until payday. That share is your number for today.'),
+        p('Every purchase you log comes off today\'s number. Spend less today and tomorrow\'s number grows a little.')]),
+      sec('Why is my number below zero?', [p('More money is set aside before payday than your account holds. The Today screen lists what it is set aside for. Lower your buffer (Settings) or a savings amount (Goals), or check that your balance and payday are right.')]),
+      sec('What do the tabs do?', [h('ul', {}, h('li', { text: 'Today: your number, log a purchase, mark bills as paid.' }), h('li', { text: 'Bills: fixed costs like rent or phone, with amount and due date. No photos needed.' }),
+        h('li', { text: 'Debts: what you owe, the interest and the monthly payment. The payoff plan shows when you are debt free.' }), h('li', { text: 'Goals: things you save for, with an amount you put away each payday.' }),
+        h('li', { text: 'Month: where your money went this month.' }))]),
+      sec('What happens on payday?', [p('On payday the app asks if you got paid. Tap “Yes, I got paid” and check the amount. Your balance and the month view update, and a new period starts.')]),
+      sec('My balance looks wrong', [p('Open “Why this number?” on the Today screen and tap “My balance is different”. Type what your banking app shows. The planner recalculates from there.')]),
+      sec('Updates', [p(WEB ? 'Updates are free and install themselves the next time you open the app with internet. Your entries stay. After a change you see a short note on the first start.'
+        : 'Updates are free. Download the newest file from your Etsy purchases and open your backup in it (Settings → Open a backup).')]),
+      sec('Ideas or problems?', [p('Send us a message on Etsy: Purchases → this order → Message the seller. We collect every idea, and when many people ask for the same thing, it goes into the next free update.')]),
+      h('p', { class: 'mute small', style: 'margin-top:12px', text: 'Today\'s Number ' + VERSION + ' · Plainspoken Tools' })]);
+  }
+  $('help').onclick = openHelp;
+  function whatsNew() {
+    if (DEMO) return;
+    var seen = localStorage.getItem(SEEN);
+    if (seen === VERSION) return;
+    try { localStorage.setItem(SEEN, VERSION); } catch (e) {}
+    if (!state.setup) return;   // new users start with the current version, nothing to announce
+    showDlg('What\'s new in this version', 'news', [h('p', { class: 'mute', text: 'The app updated itself. Your entries are all still here.' }),
+      h.apply(null, ['ul', {}].concat(NEWS.map(function (t) { return h('li', { text: t }); })))]);
+  }
   var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   var ANDROID = /Android/i.test(navigator.userAgent);
   var BROWSER = /CriOS/.test(navigator.userAgent) ? 'Chrome' : /FxiOS/.test(navigator.userAgent) ? 'Firefox' : /EdgiOS/.test(navigator.userAgent) ? 'Edge' : IOS ? 'Safari' : 'Chrome';
@@ -769,7 +821,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   function webGate() {          // first visit of the web app: the access code from the guide, then (iPhone) home screen first
     var key = 'todays-number-access';
     if (localStorage.getItem(key) === 'ok' || localStorage.getItem(KEY)) return false;
-    $('nav').textContent = ''; $('gear').style.visibility = 'hidden';
+    $('nav').textContent = ''; $('gear').style.visibility = 'hidden'; $('help').style.visibility = 'hidden';
     var app = $('app'); app.textContent = '';
     if ((IOS || ANDROID) && !STANDALONE && !sessionStorage.getItem('tn-skip-home')) {
       var steps = IOS && BROWSER === 'Safari' ? ['1.  Tap the Share button at the bottom of Safari (the square with the arrow). If you do not see it, tap the three dots first.',
@@ -781,7 +833,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
         h('p', { class: 'mute', text: 'That way it opens like any other app and your numbers stay saved on this phone.' }),
         h.apply(null, ['div', { class: 'stack' }].concat(steps.map(function (t) { return h('div', { class: 'banner small', text: t }); }))),
         h('button', { class: 'ghost sm', style: 'margin-top:14px', text: 'Skip, use it in ' + BROWSER, onclick: function () { sessionStorage.setItem('tn-skip-home', '1'); webGate() || boot(); } }),
-        h('p', { class: 'mute small', style: 'margin-top:6px', text: 'Your numbers are safest on the Home Screen. A browser can clear saved data from websites you have not opened for a while.' })));
+        h('p', { class: 'mute small', style: 'margin-top:6px', text: 'Your numbers are safest on the Home Screen. A browser can clear saved data from websites you have not opened for a while. Deleting the app from your Home Screen deletes your entries too, so keep a backup.' })));
       return true;
     }
     var err = h('p', { class: 'err', hidden: '' }), inp = h('input', { id: 'code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'XXXXX-0000', maxlength: '10', 'aria-label': 'Access code' });
@@ -789,13 +841,13 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
       var x = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 9), back = e && e.inputType === 'deleteContentBackward';
       inp.value = x.length > 5 || (x.length === 5 && !back) ? x.slice(0, 5) + '-' + x.slice(5) : x;
     };
-    var go = function (e) { if (e) e.preventDefault(); if (codeOk(inp.value)) { localStorage.setItem(key, 'ok'); $('gear').style.visibility = ''; boot(); } else { err.hidden = false; err.textContent = 'That code does not match. You find it on page 1 of the quick start guide.'; inp.focus(); } };
+    var go = function (e) { if (e) e.preventDefault(); if (codeOk(inp.value)) { localStorage.setItem(key, 'ok'); $('gear').style.visibility = ''; $('help').style.visibility = ''; boot(); } else { err.hidden = false; err.textContent = 'That code does not match. You find it on page 1 of the quick start guide.'; inp.focus(); } };
     app.append(h('form', { class: 'card', onsubmit: go }, h('h2', { text: 'Welcome to Today\'s Number' }),
       h('p', { class: 'mute', text: 'Type the access code from page 1 of your quick start guide. You only do this once on each device.' }),
       h('div', { class: 'f' }, inp), err, h('button', { class: 'wide', type: 'submit', text: 'Open my planner' })));
     return true;
   }
-  function boot() { load(); render(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); }
+  function boot() { load(); render(); whatsNew(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); }
   if (WEB && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
   if (DEMO) { $('demoPill').className = 'pill'; $('demoPill').title = 'Example numbers. Nothing you type here is saved.'; $('demoPill').append(h('i'), 'Demo', h('span', { class: 'long', text: ' · not saved' })); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });   // a new day may have started
