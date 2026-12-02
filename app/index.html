@@ -101,7 +101,8 @@ details summary::after{content:"";width:8px;height:8px;border-right:2px solid va
 details[open] summary::after{transform:rotate(225deg);margin-top:4px}
 details>:not(summary){margin-left:20px;margin-right:20px}
 details>:last-child{margin-bottom:20px}
-table.math{width:calc(100% - 40px);border-collapse:collapse;font-size:15px}
+table.math{width:100%;border-collapse:collapse;font-size:15px}
+details>table.math{width:calc(100% - 40px)}
 table.math td{padding:8px 0;border-top:1px solid var(--line)}
 table.math tr:first-child td{border-top:0}
 table.math td:last-child{text-align:right;font-variant-numeric:tabular-nums}
