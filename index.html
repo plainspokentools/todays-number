@@ -763,6 +763,7 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   $('gear').onclick = openSettings;
   var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   var ANDROID = /Android/i.test(navigator.userAgent);
+  var BROWSER = /CriOS/.test(navigator.userAgent) ? 'Chrome' : /FxiOS/.test(navigator.userAgent) ? 'Firefox' : /EdgiOS/.test(navigator.userAgent) ? 'Edge' : IOS ? 'Safari' : 'Chrome';
   var STANDALONE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
   function codeOk(v) { var x = String(v).toUpperCase().replace(/[^A-Z0-9]/g, ''), hh = 2166136261; for (var i = 0; i < x.length; i++) hh = Math.imul(hh ^ x.charCodeAt(i), 16777619) >>> 0; return hh === 1656781583; }
   function webGate() {          // first visit of the web app: the access code from the guide, then (iPhone) home screen first
@@ -771,17 +772,23 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
     $('nav').textContent = ''; $('gear').style.visibility = 'hidden';
     var app = $('app'); app.textContent = '';
     if ((IOS || ANDROID) && !STANDALONE && !sessionStorage.getItem('tn-skip-home')) {
-      var steps = IOS ? ['1.  Tap the Share button at the bottom of Safari (the square with the arrow). If you do not see it, tap the three dots first.',
+      var steps = IOS && BROWSER === 'Safari' ? ['1.  Tap the Share button at the bottom of Safari (the square with the arrow). If you do not see it, tap the three dots first.',
           '2.  Scroll down and tap “Add to Home Screen”, then “Add”.', '3.  Close Safari and open “Today\'s Number” from your Home Screen.']
+        : IOS ? ['1.  Tap the Share button (the square with the arrow). In ' + BROWSER + ' it sits in the address bar at the top, not in the three dots menu.',
+          '2.  Scroll down and tap “Add to Home Screen”, then “Add”.', '3.  Close ' + BROWSER + ' and open “Today\'s Number” from your Home Screen.']
         : ['1.  Tap the three dots at the top right of Chrome.', '2.  Tap “Add to Home screen” or “Install app”, then “Install” or “Add”.', '3.  Close Chrome and open “Today\'s Number” from your Home screen.'];
       app.append(h('div', { class: 'card' }, h('h2', { text: 'First, put the app on your Home Screen' }),
         h('p', { class: 'mute', text: 'That way it opens like any other app and your numbers stay saved on this phone.' }),
         h.apply(null, ['div', { class: 'stack' }].concat(steps.map(function (t) { return h('div', { class: 'banner small', text: t }); }))),
-        h('button', { class: 'ghost sm', style: 'margin-top:14px', text: IOS ? 'Skip, use it in Safari' : 'Skip, use it in Chrome', onclick: function () { sessionStorage.setItem('tn-skip-home', '1'); webGate() || boot(); } }),
+        h('button', { class: 'ghost sm', style: 'margin-top:14px', text: 'Skip, use it in ' + BROWSER, onclick: function () { sessionStorage.setItem('tn-skip-home', '1'); webGate() || boot(); } }),
         h('p', { class: 'mute small', style: 'margin-top:6px', text: 'Your numbers are safest on the Home Screen. A browser can clear saved data from websites you have not opened for a while.' })));
       return true;
     }
-    var err = h('p', { class: 'err', hidden: '' }), inp = h('input', { id: 'code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'XXXXX-0000', 'aria-label': 'Access code' });
+    var err = h('p', { class: 'err', hidden: '' }), inp = h('input', { id: 'code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', placeholder: 'XXXXX-0000', maxlength: '10', 'aria-label': 'Access code' });
+    inp.oninput = function (e) {   // the dash comes by itself after the five letters
+      var x = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 9), back = e && e.inputType === 'deleteContentBackward';
+      inp.value = x.length > 5 || (x.length === 5 && !back) ? x.slice(0, 5) + '-' + x.slice(5) : x;
+    };
     var go = function (e) { if (e) e.preventDefault(); if (codeOk(inp.value)) { localStorage.setItem(key, 'ok'); $('gear').style.visibility = ''; boot(); } else { err.hidden = false; err.textContent = 'That code does not match. You find it on page 1 of the quick start guide.'; inp.focus(); } };
     app.append(h('form', { class: 'card', onsubmit: go }, h('h2', { text: 'Welcome to Today\'s Number' }),
       h('p', { class: 'mute', text: 'Type the access code from page 1 of your quick start guide. You only do this once on each device.' }),
