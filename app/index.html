@@ -108,6 +108,26 @@ table.math tr:first-child td{border-top:0}
 table.math td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 table.math tr.tot td{font-weight:700;border-top:1px solid var(--ink)}
 .monthbar{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.kpi{background:var(--field);border-radius:14px;padding:12px 12px 12px 14px;border-left:4px solid var(--kc);min-width:0}
+.kpi .k{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.kpi .v{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;margin:4px 0 2px;overflow-wrap:anywhere}
+.kpi .small{font-size:12.5px}
+.bad{color:var(--bad)!important}
+details.more{margin-top:12px}details.more summary{cursor:pointer;color:var(--acc);font-weight:600;font-size:14px;padding:6px 0}details.more table.math{width:100%}
+.legend{display:flex;gap:14px;margin:10px 0 6px;font-size:13px;color:var(--mute)}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.pva{margin-top:12px}.pva .amt{font-size:14px}
+.track{position:relative;height:10px;background:var(--chip);border-radius:999px;overflow:hidden;margin-top:6px}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}.track i.pl{background:#9CC5B3;opacity:.75}.track i.ac{background:#2F6F5E;height:6px;top:2px}.track i.ac.over{background:var(--bad)}
+.track.stack{display:flex}.track.stack i{position:static;border-radius:0;height:100%}
+.ringrow,.donutrow{display:flex;gap:18px;align-items:center;margin-top:12px}
+.ring{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative}.ring::before{content:'';position:absolute;inset:11px;border-radius:50%;background:var(--surface)}.ring b{position:relative;font-size:17px}
+.donut{width:140px;height:140px;border-radius:50%;display:grid;place-items:center;flex:none;position:relative}.donut::before{content:'';position:absolute;inset:24px;border-radius:50%;background:var(--surface)}
+.donut>div{position:relative;text-align:center;display:flex;flex-direction:column}.donut b{font-size:17px}
+.donutrow{flex-wrap:wrap;justify-content:center}.dlegend{flex:1 1 210px;min-width:0;font-size:14px}.dlegend .grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dlegend .row{gap:8px}.dlegend .row+.row{margin-top:6px}.dlegend i{width:10px;height:10px;border-radius:3px;flex:none}.dlegend .pc{width:34px;text-align:right}
+.cols{display:flex;gap:6px;align-items:flex-end;height:150px;margin-top:8px}.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%}
+.col .pair{flex:1;width:100%;display:flex;gap:3px;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}.col .pair i{width:38%;max-width:18px;border-radius:4px 4px 0 0;min-height:2px}.col i.in{background:#2F6F5E}.col i.out{background:#E58F5B}
+@media (max-width:380px){.donutrow{flex-direction:column;align-items:stretch}.donut{margin:0 auto}.kpi .v{font-size:19px}}
 .monthbar h2{flex:1;text-align:center;margin:0}
 /* nav: bottom tab bar on phones, segmented control on wider screens */
 nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
@@ -326,6 +346,19 @@ function monthSummary(state, ym) {
   s.out = r2(s.spend + s.bill + s.debt); s.list.sort(function (a, b) { return b.date.localeCompare(a.date) || b.id - a.id; });
   return s;
 }
+function planSummary(state, ym) {     // same numbers as the Dashboard tab of the sheet: plan per category vs everyday spending
+  var m = monthSummary(state, ym), plan = state.plan || {}, rows = [], total = 0;
+  var names = state.cats.slice(); Object.keys(m.byCat).forEach(function (c) { if (names.indexOf(c) < 0) names.push(c); });
+  names.forEach(function (c) { var p = plan[c] || 0, a = m.byCat[c] || 0; total += p; if (p || a) rows.push({ cat: c, plan: p, actual: a, left: r2(p - a) }); });
+  total = r2(total);
+  return { rows: rows, planned: total, actual: m.spend, left: total > 0 ? r2(total - m.spend) : null, used: total > 0 ? m.spend / total : null, m: m };
+}
+function lastMonths(state, ym, n) {   // oldest first, ending with ym: money in vs money out (savings are neither)
+  var out = [];
+  for (var i = n - 1; i >= 0; i--) { var k = addMonths(ym + '-01', -i, 1).slice(0, 7), m = monthSummary(state, k); out.push({ ym: k, income: m.income, out: m.out }); }
+  return out;
+}
+function debtPaid(x) { return r2(Math.max(0, (x.start || 0) - x.balance)); }
 // ---- state ----
 var CATS = ['Groceries', 'Eating out', 'Transport', 'Home', 'Health', 'Fun', 'Shopping', 'Kids & pets', 'Other'];
 var ACCENTS = { green: 'Forest green', blue: 'Ocean blue', plum: 'Plum', clay: 'Terracotta', charcoal: 'Charcoal' };
@@ -399,7 +432,7 @@ var REPEATS = { none: 'One time', weekly: 'Every week', biweekly: 'Every 2 weeks
 var FREQS = { weekly: 'Every week', biweekly: 'Every 2 weeks', semi: 'Twice a month', monthly: 'Once a month' };
 function defaultState() {
   return { v: 1, setup: false, currency: '$', theme: 'auto', name: '', accent: 'green', cats: CATS.slice(), balance: 0, buffer: 0, payday: '', payFreq: 'biweekly', payAnchor: 1, semiDays: [1, 15], payAmount: 0,
-           bills: [], debts: [], goals: [], tx: [], seq: 0, adjustSeq: 0, checked: '', planExtra: 0, planMethod: 'snowball' };
+           bills: [], debts: [], goals: [], tx: [], seq: 0, adjustSeq: 0, checked: '', planExtra: 0, planMethod: 'snowball', plan: {} };
 }
 function str(v, n) { return String(v == null ? '' : v).slice(0, n || 60); }
 function pos(v) { return Math.max(0, parseMoney(v)); }
@@ -415,7 +448,9 @@ function importState(text) {
   var sd = Array.isArray(o.semiDays) ? o.semiDays.map(function (x) { return Math.min(31, Math.max(1, Math.floor(+x) || 1)); }).slice(0, 2) : [];
   s.semiDays = sd.length === 2 && sd[0] !== sd[1] ? sd : [1, 15];
   s.bills = o.bills.filter(function (b) { return b && isIso(b.due); }).map(function (b) { return { id: nid(b.id), name: str(b.name) || 'Bill', amount: pos(b.amount), due: b.due, repeat: REPEATS[b.repeat] ? b.repeat : 'none', anchor: Math.min(31, Math.max(1, Math.floor(+b.anchor) || dayOf(b.due))) }; });
-  s.debts = (Array.isArray(o.debts) ? o.debts : []).filter(function (x) { return x && isIso(x.due); }).map(function (x) { return { id: nid(x.id), name: str(x.name) || 'Debt', balance: pos(x.balance), apr: Math.min(200, Math.max(0, parseFloat(x.apr) || 0)), min: pos(x.min), due: x.due, anchor: Math.min(31, Math.max(1, Math.floor(+x.anchor) || dayOf(x.due))) }; });
+  s.debts = (Array.isArray(o.debts) ? o.debts : []).filter(function (x) { return x && isIso(x.due); }).map(function (x) {
+    var bal = pos(x.balance), paid = o.tx.reduce(function (a, t) { return t && t.type === 'debt' && t.ref == x.id ? a + pos(t.amount) : a; }, 0);   // older backups have no start amount
+    return { id: nid(x.id), name: str(x.name) || 'Debt', balance: bal, start: Math.max(bal, x.start != null ? pos(x.start) : r2(bal + paid)), apr: Math.min(200, Math.max(0, parseFloat(x.apr) || 0)), min: pos(x.min), due: x.due, anchor: Math.min(31, Math.max(1, Math.floor(+x.anchor) || dayOf(x.due))) }; });
   s.goals = (Array.isArray(o.goals) ? o.goals : []).filter(Boolean).map(function (g) { return { id: nid(g.id), name: str(g.name) || 'Goal', target: pos(g.target), saved: pos(g.saved), perPayday: pos(g.perPayday), lastPeriod: str(g.lastPeriod, 10) }; });
   s.tx = o.tx.filter(function (t) { return t && isIso(t.date) && ['spend', 'bill', 'debt', 'save', 'income'].indexOf(t.type) >= 0; }).map(function (t) { var n = { id: nid(t.id), type: t.type, date: t.date, amount: pos(t.amount), cat: str(t.cat, 30), note: str(t.note) }; if (t.x) n.x = 1;
     if (t.ref != null && isFinite(+t.ref)) n.ref = +t.ref; if (isIso(t.prev)) n.prev = t.prev;
@@ -423,6 +458,7 @@ function importState(text) {
     return n; });
   s.checked = isIso(o.checked) ? o.checked : ''; s.seq = Math.max(seq, Math.floor(+o.seq) || 0); s.adjustSeq = Math.min(s.seq, Math.max(0, Math.floor(+o.adjustSeq) || 0));
   s.planExtra = pos(o.planExtra); s.planMethod = o.planMethod === 'avalanche' ? 'avalanche' : 'snowball';
+  if (o.plan && typeof o.plan === 'object' && !Array.isArray(o.plan)) Object.keys(o.plan).slice(0, 40).forEach(function (k) { var v = pos(o.plan[k]), c = str(k, 30); if (v > 0 && c) s.plan[c] = v; });
   return s;
 }
 function sampleState(today) {
@@ -431,11 +467,23 @@ function sampleState(today) {
   var bill = function (n, a, inDays, rep) { var d = addDays(today, inDays); s.bills.push({ id: id(), name: n, amount: a, due: d, repeat: rep, anchor: dayOf(d) }); };
   bill('Rent', 780, 3, 'monthly'); bill('Phone', 45, 6, 'monthly'); bill('Electricity', 92, 12, 'monthly'); bill('Streaming', 15.99, 1, 'monthly'); bill('Car insurance', 310, 40, 'quarterly');
   var d1 = addDays(today, 5), d2 = addDays(today, 16);
-  s.debts.push({ id: id(), name: 'Credit card', balance: 2140, apr: 24.9, min: 65, due: d1, anchor: dayOf(d1) });
-  s.debts.push({ id: id(), name: 'Car loan', balance: 6800, apr: 7.4, min: 210, due: d2, anchor: dayOf(d2) });
+  s.debts.push({ id: id(), name: 'Credit card', balance: 2140, start: 3000, apr: 24.9, min: 65, due: d1, anchor: dayOf(d1) });
+  s.debts.push({ id: id(), name: 'Car loan', balance: 6800, start: 9500, apr: 7.4, min: 210, due: d2, anchor: dayOf(d2) });
+  s.plan = { 'Groceries': 450, 'Eating out': 150, 'Transport': 200, 'Home': 120, 'Health': 60, 'Fun': 100, 'Shopping': 120, 'Kids & pets': 80, 'Other': 50 };   // same plan as the example sheet
   s.goals.push({ id: id(), name: 'Emergency fund', target: 1000, saved: 340, perPayday: 40, lastPeriod: '' });
   s.goals.push({ id: id(), name: 'Vet & pet fund', target: 400, saved: 120, perPayday: 15, lastPeriod: '' });
   s.planExtra = 50;
+  // five earlier months, so the Month tab charts have something to show (like the example sheet)
+  var mix = [[0.21, 'Groceries'], [0.09, 'Eating out'], [0.13, 'Transport'], [0.05, 'Home'], [0.03, 'Health'], [0.06, 'Fun'], [0.07, 'Shopping'], [0.05, 'Kids & pets'], [0.03, 'Other']];
+  [0.97, 1.08, 0.92, 1.03, 0.95].forEach(function (f, k) {
+    var m = addMonths(today.slice(0, 8) + '01', -(5 - k), 1), at = function (d) { return m.slice(0, 8) + (d < 10 ? '0' : '') + d; }, tx = function (t) { var n = { id: id() }; for (var k in t) n[k] = t[k]; s.tx.push(n); };
+    [['Rent', 780, 1], ['Phone', 45, 6], ['Electricity', r2(92 * f), 15], ['Streaming', 15.99, 4]].forEach(function (b) { tx({ type: 'bill', date: at(b[2]), amount: b[1], cat: 'Bill', note: b[0] }); });
+    tx({ type: 'debt', date: at(8), amount: 65, cat: 'Debt', note: 'Credit card' }); tx({ type: 'debt', date: at(19), amount: 210, cat: 'Debt', note: 'Car loan' });
+    tx({ type: 'save', date: at(6), amount: 55, cat: 'Savings', note: 'Emergency fund' });
+    mix.forEach(function (c, i) { tx({ type: 'spend', date: at(3 + i * 3), amount: r2(Math.round(1300 * c[0] * f * (i % 2 ? 1.04 : 0.97) * 100) / 100), cat: c[1], note: c[1] }); });
+  });
+  var first = addMonths(today.slice(0, 8) + '01', -5, 1);   // earlier paydays every 2 weeks back from the last one
+  for (var pd = addDays(today, -19); dn(pd) >= dn(first); pd = addDays(pd, -14)) s.tx.push({ id: id(), type: 'income', date: pd, amount: 1650, cat: 'Income', note: 'Payday' });
   [[-3, 62.4, 'Groceries', 'Weekly shop'], [-3, 14, 'Eating out', 'Lunch'], [-2, 38, 'Transport', 'Gas'], [-1, 21.5, 'Fun', 'Movie'], [-1, 9.8, 'Eating out', 'Coffee + bagel'], [0, 12.5, 'Groceries', 'Milk, bread']]
     .forEach(function (x) { s.tx.push({ id: id(), type: 'spend', date: addDays(today, x[0]), amount: x[1], cat: x[2], note: x[3] }); });
   s.tx.push({ id: id(), type: 'income', date: addDays(today, -5), amount: 1650, cat: 'Income', note: 'Payday' });
@@ -444,7 +492,7 @@ function sampleState(today) {
 }
 if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2: r2, dn: dn, isoOf: isoOf, isIso: isIso, addDays: addDays, addMonths: addMonths, stepDate: stepDate, nextPayday: nextPayday, dueDates: dueDates,
   obligations: obligations, calc: calc, addSpend: addSpend, removeTx: removeTx, payBill: payBill, skipBill: skipBill, payDebt: payDebt, contribute: contribute, gotPaid: gotPaid, setBalance: setBalance,
-  payoffPlan: payoffPlan, toCsv: toCsv, markExported: markExported, parseCsv: parseCsv, parseDateLoose: parseDateLoose, planCsvImport: planCsvImport, applyCsvImport: applyCsvImport, setBalance: setBalance, parseCats: parseCats, ACCENTS: ACCENTS, CATS: CATS, monthSummary: monthSummary, defaultState: defaultState, importState: importState, sampleState: sampleState };
+  payoffPlan: payoffPlan, toCsv: toCsv, markExported: markExported, parseCsv: parseCsv, parseDateLoose: parseDateLoose, planCsvImport: planCsvImport, applyCsvImport: applyCsvImport, setBalance: setBalance, parseCats: parseCats, ACCENTS: ACCENTS, CATS: CATS, monthSummary: monthSummary, planSummary: planSummary, lastMonths: lastMonths, debtPaid: debtPaid, defaultState: defaultState, importState: importState, sampleState: sampleState };
 </script>
 
 <script>
@@ -642,8 +690,9 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   }
   function debtForm(x) {
     form(x ? 'Edit debt' : 'Add a debt', [{ key: 'name', label: 'Name', type: 'text', value: x ? x.name : '', required: true, placeholder: 'Credit card, car loan …' }, { key: 'balance', label: 'What you still owe', type: 'money', value: x ? x.balance : '', required: !x },
+      { key: 'start', label: 'What you owed at the start (optional)', type: 'money', value: x ? x.start : '', hint: 'Lets the Month tab show how much you have paid off. Leave empty to start counting from today.' },
       { key: 'apr', label: 'Interest rate per year (%)', type: 'number', value: x ? x.apr : '', hint: 'Leave empty if there is no interest.' }, { key: 'min', label: 'Minimum monthly payment', type: 'money', value: x ? x.min : '' }, { key: 'due', label: 'Next payment date', type: 'date', value: x ? x.due : '', required: true, hint: 'The day your next installment leaves the account. It is set aside from today until then.' }],
-      function (v) { if (v.apr > 200) return 'Please check the interest rate.'; act(x ? 'Debt updated' : 'Debt added', function () { var t = x ? byId(state.debts, x.id) : { id: ++state.seq }; t.name = v.name; t.balance = v.balance; t.apr = v.apr; t.min = v.min; t.due = v.due; t.anchor = dayOf(v.due); if (!x) state.debts.push(t); }); },
+      function (v) { if (v.apr > 200) return 'Please check the interest rate.'; act(x ? 'Debt updated' : 'Debt added', function () { var t = x ? byId(state.debts, x.id) : { id: ++state.seq }; t.name = v.name; t.balance = v.balance; t.start = Math.max(v.start, v.balance); t.apr = v.apr; t.min = v.min; t.due = v.due; t.anchor = dayOf(v.due); if (!x) state.debts.push(t); }); },
       x ? { label: 'Delete', run: function () { act('Debt deleted', function () { state.debts.splice(state.debts.indexOf(byId(state.debts, x.id)), 1); }); } } : null);
   }
   function screenDebts() {
@@ -706,20 +755,70 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
         h('button', { type: 'submit', class: 'ghost', text: 'Cancel' }))));
     d.showModal();
   }
+  // same colors as the Dashboard tab of the sheet
+  var DONUT = ['#2F6F5E', '#5E9C86', '#9CC5B3', '#F2B84B', '#E58F5B', '#6F8FAF', '#7B8FA8', '#B39CC5', '#C9C2B4', '#DDDDD6'];
+  function money0(n) { return (n < 0 ? '−' : '') + state.currency + Math.round(Math.abs(n)).toLocaleString('en-US'); }
+  function planForm() {
+    form('Your monthly plan', state.cats.map(function (c, i) { return { key: 'p' + i, label: c, type: 'money', value: (state.plan || {})[c] || '' }; }),
+      function (v) { act('Plan saved', function () { var p = {}; state.cats.forEach(function (c, i) { if (v['p' + i] > 0) p[c] = v['p' + i]; }); Object.keys(state.plan || {}).forEach(function (c) { if (state.cats.indexOf(c) < 0) p[c] = state.plan[c]; }); state.plan = p; }); });
+    var d = $('dlg'), f = d.querySelector('form'); if (f) f.insertBefore(h('p', { class: 'mute small', text: 'How much do you want to spend on each category in a month? Leave a category empty if you do not want to plan it. The same plan works for every month.' }), f.children[1]);
+  }
+  function kpi(label, value, sub, color, warn) {
+    return h('div', { class: 'kpi', style: '--kc:' + color }, h('div', { class: 'k', text: label }), h('div', { class: 'v' + (warn ? ' bad' : ''), text: value }), h('div', { class: 'mute small', text: sub }));
+  }
   function screenMonth() {
-    var s = monthSummary(state, month), shift = function (n) { month = addMonths(month + '-01', n, 1).slice(0, 7); render(); };
+    var p = planSummary(state, month), s = p.m, shift = function (n) { month = addMonths(month + '-01', n, 1).slice(0, 7); render(); };
     var top = h('div', { class: 'card' }, h('div', { class: 'monthbar' }, h('button', { class: 'iconbtn', 'aria-label': 'Previous month', onclick: function () { shift(-1); } }, icon('prev')), h('h2', { text: fmonth(month) }), h('button', { class: 'iconbtn', 'aria-label': 'Next month', onclick: function () { shift(1); } }, icon('next'))),
-      h('table', { class: 'math', style: 'margin-top:12px' }, h('tr', {}, h('td', { text: 'Money in' }), h('td', { text: money(s.income) })), h('tr', {}, h('td', { text: 'Everyday spending' }), h('td', { text: money(s.spend) })), h('tr', {}, h('td', { text: 'Bills paid' }), h('td', { text: money(s.bill) })),
-        h('tr', {}, h('td', { text: 'Debt payments' }), h('td', { text: money(s.debt) })), h('tr', {}, h('td', { text: 'Moved to savings' }), h('td', { text: money(s.save) })), h('tr', { class: 'tot' }, h('td', { text: 'Left over this month' }), h('td', { text: money(r2(s.income - s.out - s.save)) }))));
+      h('div', { class: 'kpis' }, kpi('Money in', money(s.income), 'income logged this month', '#2F6F5E'), kpi('Money out', money(s.out), 'spending, bills and debts', '#E58F5B'),
+        kpi('Saved', money(s.save), 'moved to savings', '#6F8FAF'),
+        kpi('Left in your plan', p.left == null ? '–' : money(p.left), p.left == null ? 'set your plan below' : Math.round(p.used * 100) + '% of the plan used', '#F2B84B', p.left != null && p.left < 0)),
+      h('details', { class: 'more' }, h('summary', { text: 'Show the details' }),
+        h('table', { class: 'math' }, h('tr', {}, h('td', { text: 'Money in' }), h('td', { text: money(s.income) })), h('tr', {}, h('td', { text: 'Everyday spending' }), h('td', { text: money(s.spend) })), h('tr', {}, h('td', { text: 'Bills paid' }), h('td', { text: money(s.bill) })),
+          h('tr', {}, h('td', { text: 'Debt payments' }), h('td', { text: money(s.debt) })), h('tr', {}, h('td', { text: 'Moved to savings' }), h('td', { text: money(s.save) })), h('tr', { class: 'tot' }, h('td', { text: 'Left over this month' }), h('td', { text: money(r2(s.income - s.out - s.save)) })))));
     if (!s.income) top.append(h('p', { class: 'mute small', style: 'margin-top:10px', text: 'Money in shows up after you tap “Yes, I got paid” on payday. Until then this month only counts what went out.' }));
-    var cats = h('div', { class: 'card' }, h('h2', { text: 'Where the money went' })), keys = Object.keys(s.byCat).sort(function (a, b) { return s.byCat[b] - s.byCat[a]; }), max = keys.length ? s.byCat[keys[0]] : 0;
+    // plan vs actual
+    var plan = h('div', { class: 'card' }, h('div', { class: 'row' }, h('h2', { class: 'grow', style: 'margin:0', text: 'Plan vs actual' }), h('button', { class: 'sec sm', text: p.planned ? 'Edit plan' : 'Set my plan', onclick: planForm })));
+    if (!p.planned) plan.append(h('p', { class: 'mute', style: 'margin-top:10px', text: 'Set how much you want to spend per category each month. Then you see here what is left in every category.' }));
+    else {
+      var pct = Math.min(100, Math.round(p.used * 100));
+      plan.append(h('div', { class: 'ringrow' }, h('div', { class: 'ring', role: 'img', 'aria-label': Math.round(p.used * 100) + '% of the plan used', style: 'background:conic-gradient(' + (p.left < 0 ? 'var(--bad)' : '#2F6F5E') + ' 0 ' + pct + '%,var(--chip) 0)' }, h('b', { text: Math.round(p.used * 100) + '%' })),
+        h('div', {}, h('div', { class: 'n', text: money(p.actual) + ' of ' + money(p.planned) }), h('div', { class: 'mute small', text: p.left < 0 ? money(-p.left) + ' over your plan' : money(p.left) + ' left in your plan' }))));
+      plan.append(h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:#9CC5B3' }), 'Plan'), h('span', {}, h('i', { style: 'background:#2F6F5E' }), 'Actual')));
+      p.rows.forEach(function (r) {
+        var max = Math.max(r.plan, r.actual) || 1, over = r.plan > 0 && r.actual > r.plan;
+        plan.append(h('div', { class: 'pva' }, h('div', { class: 'row' }, h('div', { class: 'grow', text: r.cat }), h('div', { class: 'amt' + (over ? ' bad' : ''), text: money0(r.actual) + (r.plan ? ' / ' + money0(r.plan) : '') })),
+          h('div', { class: 'track' }, h('i', { class: 'pl', style: 'width:' + Math.round(r.plan / max * 100) + '%' }), h('i', { class: 'ac' + (over ? ' over' : ''), style: 'width:' + Math.round(r.actual / max * 100) + '%' }))));
+      });
+    }
+    // where the money went: donut like the sheet
+    var cats = h('div', { class: 'card' }, h('h2', { text: 'Where the money went' })), keys = Object.keys(s.byCat).sort(function (a, b) { return s.byCat[b] - s.byCat[a]; });
     if (!keys.length) cats.append(h('p', { class: 'mute', text: 'No spending logged in this month.' }));
-    keys.forEach(function (k) { cats.append(h('div', { style: 'margin-bottom:10px' }, h('div', { class: 'row' }, h('div', { class: 'grow', text: k }), h('div', { class: 'amt', text: money(s.byCat[k]) })), h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.round(s.byCat[k] / max * 100) + '%' })))); });
+    else {
+      var acc = 0, stops = keys.map(function (k, i) { var a = acc; acc += s.byCat[k] / s.spend * 100; return DONUT[i % DONUT.length] + ' ' + a.toFixed(2) + '% ' + acc.toFixed(2) + '%'; });
+      var lg = h('div', { class: 'dlegend' });
+      keys.forEach(function (k, i) { lg.append(h('div', { class: 'row' }, h('i', { style: 'background:' + DONUT[i % DONUT.length] }), h('div', { class: 'grow', text: k }), h('div', { class: 'amt', text: money(s.byCat[k]) }), h('div', { class: 'mute small pc', text: Math.round(s.byCat[k] / s.spend * 100) + '%' }))); });
+      cats.append(h('div', { class: 'donutrow' }, h('div', { class: 'donut', role: 'img', 'aria-label': 'Spending by category', style: 'background:conic-gradient(' + stops.join(',') + ')' }, h('div', {}, h('b', { text: money0(s.spend) }), h('span', { class: 'mute small', text: 'spent' }))), lg));
+    }
+    // money in vs money out, last 6 months
+    var six = lastMonths(state, month, 6), top6 = Math.max.apply(null, six.map(function (x) { return Math.max(x.income, x.out); })) || 1;
+    var cols = h('div', { class: 'cols', role: 'img', 'aria-label': 'Money in and money out, last 6 months' });
+    six.forEach(function (x) { var ml = new Date(+x.ym.slice(0, 4), +x.ym.slice(5) - 1, 1, 12).toLocaleDateString('en-US', { month: 'short' });
+      cols.append(h('div', { class: 'col', title: ml + ': in ' + money(x.income) + ', out ' + money(x.out) }, h('div', { class: 'pair' }, h('i', { class: 'in', style: 'height:' + Math.round(x.income / top6 * 100) + '%' }), h('i', { class: 'out', style: 'height:' + Math.round(x.out / top6 * 100) + '%' })), h('div', { class: 'mute small', text: ml }))); });
+    var inout = h('div', { class: 'card' }, h('h2', { text: 'Money in vs money out' }), h('div', { class: 'legend' }, h('span', {}, h('i', { style: 'background:#2F6F5E' }), 'Money in'), h('span', {}, h('i', { style: 'background:#E58F5B' }), 'Money out')), cols);
+    // savings goals and debts at a glance
+    var glance = null, gl = state.goals.filter(function (g) { return g.target > 0; }), dl = state.debts.filter(function (x) { return x.start > 0; });
+    if (gl.length || dl.length) {
+      glance = h('div', { class: 'card' }, h('h2', { text: 'Goals and debts' }));
+      var two = function (name, a, b, ca, cb, la, lb) { var t = a + b || 1; return h('div', { class: 'pva' }, h('div', { class: 'row' }, h('div', { class: 'grow', text: name }), h('div', { class: 'mute small', text: money0(a) + ' ' + la + ' · ' + money0(b) + ' ' + lb })),
+        h('div', { class: 'track stack' }, h('i', { style: 'width:' + Math.round(a / t * 100) + '%;background:' + ca }), h('i', { style: 'width:' + (100 - Math.round(a / t * 100)) + '%;background:' + cb }))); };
+      if (gl.length) { glance.append(h('h3', { text: 'Savings goals' })); gl.forEach(function (g) { glance.append(two(g.name, Math.min(g.saved, g.target), Math.max(0, r2(g.target - g.saved)), '#2F6F5E', 'var(--chip)', 'saved', 'to go')); }); }
+      if (dl.length) { glance.append(h('h3', { text: 'Debts paid off' })); dl.forEach(function (x) { glance.append(two(x.name, debtPaid(x), x.balance, '#5E9C86', '#E58F5B', 'paid off', 'still owed')); }); }
+    }
     var log = h('div', { class: 'card' }, h('h2', { text: 'Everything in ' + fmonth(month) })), names = { spend: '', bill: 'Bill', debt: 'Debt payment', save: 'Savings', income: 'Money in' };
     if (!s.list.length) log.append(h('p', { class: 'mute', text: 'Nothing yet.' }));
     s.list.slice(0, 200).forEach(function (t) { log.append(h('div', { class: 'item' }, h('div', { class: 'grow' }, h('div', { class: 'n', text: t.note || t.cat }), h('div', { class: 'mute small', text: fdate(t.date) + ' · ' + (names[t.type] || t.cat) })), h('div', { class: 'amt', text: (t.type === 'income' ? '+' : '') + money(t.amount) }),
       h('button', { class: 'danger sm', 'aria-label': 'Remove ' + (t.note || t.cat), text: 'Remove', onclick: function () { askRemove(t); } }))); });
-    return [top, cats, log];
+    return [top, plan, cats, inout, glance, log];
   }
   function openLook() {
     form('Make it yours', [
@@ -817,8 +916,13 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
   }
   $('gear').onclick = openSettings;
   // ---------- help and "what's new" ----------
-  var VERSION = '1.2.2', SEEN = 'todays-number-seen';
-  var NEWS = ['Clearer steps for moving your spending from Excel into the app (see the guide).',
+  var VERSION = '1.3', SEEN = 'todays-number-seen';
+  var NEWS = ['New in the Month tab: set a monthly plan per category and see plan vs actual, where your money went, money in vs money out for the last 6 months, and your goals and debts at a glance.',
+    'The spreadsheet has the same Dashboard as its first tab. Its charts fill in by themselves.',
+    'Debts can keep what you owed at the start, so you can see how much you have paid off. Your old entries stay as they are.'];
+  // older notes, kept for reference
+  var NEWS_OLD = ['The spreadsheet got a calmer look: your daily number sits on a soft card like in the app, tables have more room, and empty lines stay empty instead of showing $0.00.',
+    'All column titles are now fully readable. Help explains what to do if Google Sheets shows yesterday\'s date. The app works as before.','Clearer steps for moving your spending from Excel into the app (see the guide).',
     '“Remove” is now red, so it is easy to find. Settings got a little more room.',
     'Every entry can be removed now, also bill, debt and savings payments: Month tab → Remove. The money and the due date go back to how they were.',
     'Found a bug or have an idea? Settings and Help show how to message us. Popular ideas become free updates.',
@@ -839,7 +943,8 @@ if (typeof module !== 'undefined') module.exports = { parseMoney: parseMoney, r2
       sec('Why is my number below zero?', [p('More money is set aside before payday than your account holds. The Today screen lists what it is set aside for. Lower your buffer (Settings) or a savings amount (Goals), or check that your balance and payday are right.')]),
       sec('What do the tabs do?', [h('ul', {}, h('li', { text: 'Today: your number, log a purchase, mark bills as paid.' }), h('li', { text: 'Bills: fixed costs like rent or phone, with amount and due date. No photos needed.' }),
         h('li', { text: 'Debts: what you owe, the interest and the monthly payment. The payoff plan shows when you are debt free.' }), h('li', { text: 'Goals: things you save for, with an amount you put away each payday.' }),
-        h('li', { text: 'Month: where your money went this month.' }))]),
+        h('li', { text: 'Month: your month at a glance. Plan vs actual per category, where your money went, money in vs money out, and your goals and debts.' }))]),
+      sec('How do I set a monthly plan?', [p('Open the Month tab and tap “Set my plan”. Type how much you want to spend per category, leave the rest empty and tap Save. The plan works for every month, and you can change it any time with “Edit plan”.')]),
       sec('What happens on payday?', [p('On payday the app asks if you got paid. Tap “Yes, I got paid” and check the amount. Your balance and the month view update, and a new period starts.')]),
       sec('My balance looks wrong', [p('Open “Why this number?” on the Today screen and tap “My balance is different”. Type what your banking app shows. The planner recalculates from there.')]),
       sec('I made a mistake. Can I undo it?', [p('Yes, everything can be removed. Right after a change, tap “Undo” in the note at the bottom. Later, open the Month tab and tap “Remove” next to the entry: the money goes back, and a paid bill or debt payment is due again as before.'),
